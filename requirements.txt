@@ -1,0 +1,12 @@
+torch>=2.2
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+pandas>=2.1
+pyyaml>=6.0
+pydantic>=2.7
+matplotlib>=3.8
+streamlit>=1.35
+plotly>=5.20
+adversarial-robustness-toolbox==1.20.1
+langgraph==1.2.24

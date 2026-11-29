@@ -1,0 +1,12 @@
+# Sized for a 4-core laptop with 8 GB of RAM.
+data: {class_cap: 6000, benign_cap: 20000, mi_sample: 10000, processed_dir: data/processed/cic_cpu}
+train: {epochs: 12, patience: 3, pgd_steps: 5, pgd_epochs: 6}
+attack:
+  boundary_iters: 25
+  cw_iters: 100
+  cw_search_steps: 6
+  surrogate_queries: 2000
+  advgan: {epochs: 5, train_samples: 3000}
+arena: {rounds: 10, attacks_per_round: 600, boundary_samples: 12, probe_samples: 200}
+defense: {max_retrain_epochs: 3, retrain_samples: 10000, purifier_epochs: 4}
+eval: {attack_samples: 400, cw_samples: 150, boundary_samples: 24, holdout_samples: 200}

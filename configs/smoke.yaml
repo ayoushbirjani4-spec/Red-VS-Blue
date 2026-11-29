@@ -1,0 +1,21 @@
+# Synthetic data. Checks that the code runs; its numbers are NOT research results.
+data:
+  raw_zip: data/raw/synthetic.zip
+  processed_dir: data/processed/synthetic
+  class_cap: 500
+  benign_cap: 1500
+  mi_sample: 1000
+# Batches are small so that BatchNorm's running averages catch up despite the tiny dataset.
+train: {epochs: 6, patience: 6, pgd_steps: 2, pgd_epochs: 4, batch_size: 64}
+attack:
+  pgd_steps: 5
+  pgd_restarts: 1
+  boundary_iters: 3
+  cw_iters: 30
+  cw_search_steps: 4
+  surrogate_queries: 300
+  surrogate_epochs: 1
+  advgan: {epochs: 1, train_samples: 400}
+arena: {rounds: 2, attacks_per_round: 90, boundary_samples: 3, probe_samples: 40}
+defense: {max_retrain_epochs: 1, retrain_samples: 800, purifier_epochs: 1}
+eval: {attack_samples: 60, cw_samples: 20, boundary_samples: 3, holdout_samples: 30}

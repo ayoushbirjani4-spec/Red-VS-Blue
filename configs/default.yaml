@@ -1,0 +1,71 @@
+# Full-size settings (GPU recommended). Other configs override only what differs.
+seed: 0
+out_dir: experiments
+
+data:
+  raw_zip: data/raw/MachineLearningCSV.zip
+  processed_dir: data/processed/cic
+  class_cap: 50000        # max flows per attack family
+  benign_cap: 150000      # undersampled benign flows
+  holdout_family: bot     # never seen in training, selection, or self-play
+  n_features: 64
+  mi_sample: 20000        # training rows used to estimate mutual information
+
+train:
+  batch_size: 512
+  lr: 0.001
+  epochs: 30
+  patience: 5
+  pgd_steps: 7            # B2 adversarial training
+  pgd_epochs: 15
+
+attack:
+  eps_min: 0.02
+  eps_max: 0.15
+  eps_eval: 0.10          # budget for every benchmark attack
+  pgd_steps: 20
+  pgd_restarts: 3
+  boundary_iters: 50
+  cw_iters: 100
+  cw_search_steps: 9
+  surrogate_queries: 4000
+  surrogate_epochs: 5
+  advgan:
+    epochs: 10
+    train_samples: 8000
+    lr: 0.001
+    lambda_l2: 0.1
+    mu_plaus: 0.2
+
+arena:
+  rounds: 12
+  attacks_per_round: 1500
+  targets_per_round: 3
+  boundary_samples: 32    # query attacks are slow, so cap them
+  league_fraction: 0.3
+  stop_evasion: 0.05
+  stop_patience: 3
+  stop_requires_full_curriculum: true
+  plausibility_quantile: 0.05  # drop flows scored below this quantile of real attack flows
+  probe_samples: 300
+  min_baseline_f1: 0.8    # refuse to start from a detector that doesn't work
+  red_planner: ucb        # random | ucb | llm
+  blue_planner: rules     # rules | llm
+  use_replay: true
+  use_mask: true
+  use_plausibility: true
+  allow_purifier: true
+
+defense:
+  guardrail_drop: 0.02    # max clean validation accuracy loss against B1
+  retrain_lr: 0.0005
+  max_retrain_epochs: 5
+  retrain_samples: 40000
+  purifier_epochs: 8
+  purifier_noise: 0.10
+
+eval:
+  attack_samples: 1000
+  cw_samples: 300
+  boundary_samples: 64
+  holdout_samples: 500
