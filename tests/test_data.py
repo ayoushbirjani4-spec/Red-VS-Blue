@@ -30,6 +30,18 @@ def test_cleaning_removes_planted_flaws(cfg):
     assert stats["synthetic"] is True
 
 
+def test_result_does_not_depend_on_how_many_rows_are_read_at_a_time(cfg, monkeypatch):
+    from pathlib import Path
+
+    def read(rows: int):
+        monkeypatch.setattr("src.data.clean.CHUNK_ROWS", rows)
+        return load_flows(Path(cfg["data"]["raw_zip"]), 200, 500, seed=0)[:2]
+
+    (few, few_family), (many, many_family) = read(37), read(100_000)
+    pd.testing.assert_frame_equal(few, many)
+    assert few_family.tolist() == many_family.tolist()
+
+
 def test_row_hash_depends_on_content_and_seed():
     df = pd.DataFrame({"a": [1.0, 1.0, 2.0], "b": [0.0, 0.0, 5.0]})
     h = row_hash(df, seed=0)

@@ -56,18 +56,37 @@ def device_name() -> str:
 
 
 def _attack_result(
-    model: DefendedDetector, flows: Split, x_adv: np.ndarray, constraints: FlowConstraints
+    model: DefendedDetector,
+    flows: Split,
+    x_adv: np.ndarray,
+    constraints: FlowConstraints,
+    linf: bool = True,
 ) -> dict:
+    """Score one attack. For L-infinity attacks, also score it after repair (see `_repaired`)."""
     caught = predict(model, x_adv) == ATTACK
-    valid = constraints.valid(flows.x, x_adv)
-    return {
+    result = {
         "robust": rate(caught),
-        # Share of flows not evaded by an attack that also satisfies the flow constraints.
-        "robust_valid_only": rate(caught | ~valid),
-        "valid": rate(valid),
+        "valid": rate(constraints.valid(flows.x, x_adv)),  # before repair
         "l2": mean_l2(flows.x, x_adv),
         "n": len(flows.x),
     }
+    if linf:
+        result["robust_repaired"] = rate(_repaired(model, flows, x_adv, constraints))
+    return result
+
+
+def _repaired(
+    model: DefendedDetector, flows: Split, x_adv: np.ndarray, constraints: FlowConstraints
+) -> np.ndarray:
+    """Return whether each flow is caught after repairing the attack to follow the flow rules.
+
+    The benchmark attacks ignore the flow rules, and on CIC-IDS2017 almost none of their results
+    follow them. Counting only the attacks that happen to would make any model look robust. Repair
+    keeps the L-infinity budget and mask, but can exceed an L2 budget, so it isn't used for L2
+    attacks. An attack that planned around the rules would be stronger, so this rate can still be
+    too high.
+    """
+    return predict(model, constraints.repair(flows.x, x_adv)) == ATTACK
 
 
 def evaluate(model: DefendedDetector, data: Dataset, cfg: dict, seed: int) -> dict:
@@ -101,11 +120,14 @@ def evaluate(model: DefendedDetector, data: Dataset, cfg: dict, seed: int) -> di
     adv["advgan"] = generate(generator, flows.x, flows.family, mask, eps)
     robust = {m: _attack_result(model, flows, x, constraints) for m, x in adv.items()}
     caught_all = np.logical_and.reduce([predict(model, x) == ATTACK for x in adv.values()])
+    caught_repaired = np.logical_and.reduce(
+        [_repaired(model, flows, x, constraints) for x in adv.values()]
+    )
 
     few = sample_attacks(bench, e["boundary_samples"], BENCH_SEED)
-    robust["boundary"] = _attack_result(model, few, art("boundary", few), constraints)
+    robust["boundary"] = _attack_result(model, few, art("boundary", few), constraints, linf=False)
     some = sample_attacks(bench, e["cw_samples"], BENCH_SEED)
-    unseen = {"cw": _attack_result(model, some, art("cw", some), constraints)}
+    unseen = {"cw": _attack_result(model, some, art("cw", some), constraints, linf=False)}
     held = sample_attacks(holdout, e["holdout_samples"], BENCH_SEED)
     unseen["holdout_clean"] = {"robust": rate(predict(model, held.x) == ATTACK), "n": len(held.x)}
     unseen["holdout_pgd"] = _attack_result(model, held, art("pgd", held), constraints)
@@ -116,7 +138,12 @@ def evaluate(model: DefendedDetector, data: Dataset, cfg: dict, seed: int) -> di
         "clean_by_family": detection_by_family(model, data["test"], data.families),
         "bench_clean_detection": rate(predict(model, flows.x) == ATTACK),
         "robust": robust,
-        "worst_case": {"robust": rate(caught_all), "n": len(flows.x)},  # FGSM, PGD and AdvGAN together
+        # A flow counts only if the model catches its FGSM, PGD and AdvGAN versions.
+        "worst_case": {
+            "robust": rate(caught_all),
+            "robust_repaired": rate(caught_repaired),
+            "n": len(flows.x),
+        },
         "unseen": unseen,
         "pgd_curve": curve,
         "warnings": attack_warnings(robust, unseen, curve),
@@ -258,6 +285,7 @@ COLUMNS = {
     "AdvGAN": ("robust", "advgan", "robust"),
     "Boundary (L2)": ("robust", "boundary", "robust"),
     "Worst case": ("worst_case", "robust"),
+    "Worst case (repaired)": ("worst_case", "robust_repaired"),
     "C&W (L2, unseen)": ("unseen", "cw", "robust"),
     "Held-out family": ("unseen", "holdout_clean", "robust"),
     "Held-out + PGD": ("unseen", "holdout_pgd", "robust"),
@@ -326,7 +354,9 @@ def to_markdown(summary: dict) -> str:
         lines += ["> **SYNTHETIC DATA.** These numbers test the code. They are not research results.", ""]
     lines += [
         "All values are percentages (mean ± sample standard deviation across seeds). Except for clean "
-        "F1 and FPR (lower FPR is better), each column is the share of attack flows detected.",
+        "F1 and FPR (lower FPR is better), each column is the share of attack flows detected. "
+        "Worst case means caught under FGSM, PGD and AdvGAN. Repaired attacks follow the flow rules, but "
+        "weren't planned around them, so real detection could be lower.",
         "",
         "| Variant | Seeds | " + " | ".join(COLUMNS) + " |",
         "|---" * (len(COLUMNS) + 2) + "|",

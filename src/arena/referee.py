@@ -42,8 +42,10 @@ class Referee:
     ) -> dict[str, np.ndarray]:
         """Return each rule's pass/fail result per flow, plus the overall result under "valid".
 
-        `real` holds unmodified attack flows. A flow is plausible if it scores at least as high as
-        the lowest `quantile` of them, so about that share of real flows would also be dropped.
+        "plausible" is only reported and never affects "valid". Red trains the discriminator, and
+        on CIC-IDS2017 it rejected almost every strong attack. Using it to drop attacks hid Blue's
+        weaknesses and ended games early. A flow is plausible if it scores at least as high as the
+        lowest `quantile` of `real`, which holds unmodified attack flows.
         """
         delta = (batch.x_adv - batch.x).reshape(len(batch.x), -1)
         fixed = self.mask.ravel() == 0
@@ -52,12 +54,12 @@ class Referee:
             "budget": np.abs(delta).max(axis=1) <= batch.eps + TOL,
             "range": ((batch.x_adv >= 0) & (batch.x_adv <= 1)).reshape(len(delta), -1).all(axis=1),
             "constraints": self.constraints.valid(batch.x, batch.x_adv),
-            "plausible": np.ones(len(delta), dtype=bool),
         }
+        checks["valid"] = np.logical_and.reduce(list(checks.values()))
+        checks["plausible"] = np.ones(len(delta), dtype=bool)
         if discriminator is not None:
             cutoff = np.quantile(realism(discriminator, real), self.quantile)
             checks["plausible"] = realism(discriminator, batch.x_adv) >= cutoff
-        checks["valid"] = np.logical_and.reduce(list(checks.values()))
         return checks
 
     def score(

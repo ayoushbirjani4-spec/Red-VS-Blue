@@ -114,7 +114,7 @@ def arms_race(suite: Path, variant: str, out: Path, synthetic: bool) -> None:
         top.plot(rounds, mean, color=color, lw=2, marker="o", ms=5, label=label)
     top.set(ylim=(-2, 102), ylabel="% of attacks")
     top.set_title(f"Arms race, {LABELS.get(variant, variant)} ({len(runs)} seed(s); bold = mean)")
-    top.legend(loc="center right")
+    top.legend(loc="upper center", bbox_to_anchor=(0.5, -0.03), ncol=2)
     longest = max(runs, key=len)
     low.step([h["round"] for h in longest], [h["eps_cap"] for h in longest], color=MUTED, where="mid")
     low.set(xlabel="Round", ylabel="Maximum ε", ylim=(0, None))

@@ -4,8 +4,8 @@ that as many flows as possible evade the detector over the whole game.
 
 The user message is a JSON report:
 - `families`, `methods`: the only values you may use.
-- `eps_min`, `eps_cap`: the allowed range for `epsilon`. Larger changes evade more often, but are
-  more likely to be rejected as implausible.
+- `eps_min`, `eps_cap`: the allowed range for `epsilon`. Larger changes usually evade more
+  often. Attacks that break the flow rules are rejected.
 - `n_targets`: the maximum number of targets to choose. Each (family, method) pair must be unique.
 - `results`: attempts, valid attempts and evasion rate for each (family, method) pair so far.
 - `ucb_scores`: a score for each pair that balances past success with trying new options. Higher

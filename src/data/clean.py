@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 SYNTHETIC_MARKER = "SYNTHETIC.txt"
-CHUNK_ROWS = 100_000
+CHUNK_ROWS = 20_000  # rows read at a time: affects memory use and speed, never the result
 HASH = "__hash"
 
 
@@ -99,6 +99,8 @@ def load_flows(zip_path: Path, class_cap: int, benign_cap: int, seed: int):
     if not pools:
         raise ValueError(f"{zip_path} contains no usable CSV rows")
 
+    # Sort the families. Otherwise their order, and so the splits, would depend on CHUNK_ROWS.
+    pools = dict(sorted(pools.items()))
     family = np.concatenate([[k] * len(v) for k, v in pools.items()])
     data = pd.concat(pools.values(), ignore_index=True)
     # The same features under two families is contradictory ground truth, so drop every copy.

@@ -46,7 +46,7 @@ arena:
   stop_evasion: 0.05
   stop_patience: 3
   stop_requires_full_curriculum: true
-  plausibility_quantile: 0.05  # drop flows scored below this quantile of real attack flows
+  plausibility_quantile: 0.05  # cutoff for the reported plausibility rate (never drops flows)
   probe_samples: 300
   min_baseline_f1: 0.8    # refuse to start from a detector that doesn't work
   red_planner: ucb        # random | ucb | llm
