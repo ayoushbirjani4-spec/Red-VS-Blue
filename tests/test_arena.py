@@ -13,8 +13,10 @@ from src.agents.llm import LLMError, extract_json
 from src.agents.red_strategist import RED_METHODS, RedPlan, plan_red
 from src.arena.graph import Arena
 from src.arena.referee import AttackBatch, Referee
+from src.attacks.art_attacks import predict, run_art_attack
 from src.data.constraints import FlowConstraints
-from src.eval.benchmark import attack_warnings
+from src.eval.benchmark import _attack_result, attack_warnings
+from src.eval.metrics import sample_attacks
 from src.models.detector_cnn import ATTACK, DefendedDetector, DetectorCNN
 
 FAMILIES = ["dos", "ddos", "portscan"]
@@ -107,6 +109,20 @@ def test_referee_rejects_every_kind_of_cheating(data):
     assert checks["budget"].tolist()[:3] == [True, True, False]
     assert checks["range"].tolist() == [True, True, True, False]
     assert checks["valid"].tolist() == [True, False, False, False]
+
+
+def test_implausible_attacks_are_reported_but_not_dropped(data, monkeypatch):
+    """Regression test: the discriminator used to drop almost every strong attack."""
+    referee = Referee(data.mask, FlowConstraints(data.encoder), data.families, 0.05)
+    attacks = data["train"].take(np.flatnonzero(data["train"].y == ATTACK)[:4])
+    batch = AttackBatch(attacks.x, attacks.x.copy(), attacks.family, np.full(4, "pgd"), eps=0.1)
+    monkeypatch.setattr(
+        "src.arena.referee.realism",
+        lambda _, x: np.zeros(len(x)) if x is batch.x_adv else np.ones(len(x)),
+    )
+    checks = referee.check(batch, object(), attacks.x)
+    assert not checks["plausible"].any()
+    assert checks["valid"].all()
 
 
 def test_dropped_attacks_never_count_as_evasions(data):
@@ -209,6 +225,23 @@ def test_epsilon_curriculum_grows_to_the_maximum(cfg, data, b1, tmp_path):
 
 
 # ---- benchmark -------------------------------------------------------------------------------
+
+
+def test_breaking_the_flow_rules_does_not_count_as_robustness(cfg, data, b1):
+    """Regression test: attacks that broke the rules used to raise the "valid only" score to 100%."""
+    constraints = FlowConstraints(data.encoder)
+    flows = sample_attacks(data["bench"], 80, 0)
+    x_adv = run_art_attack("pgd", b1, flows.x, data.mask, 0.15, cfg["attack"], 0)
+    repaired = constraints.repair(flows.x, x_adv)
+    assert constraints.valid(flows.x, x_adv).mean() < 0.5
+    assert constraints.valid(flows.x, repaired).all()
+    assert np.abs(repaired - flows.x).max() <= 0.15 + 1e-6
+
+    result = _attack_result(b1, flows, x_adv, constraints)
+    assert result["robust_repaired"] == pytest.approx((predict(b1, repaired) == ATTACK).mean())
+    assert result["robust_repaired"] < 1
+    assert "robust_valid_only" not in result
+    assert "robust_repaired" not in _attack_result(b1, flows, x_adv, constraints, linf=False)
 
 
 def test_failed_attacks_are_flagged():

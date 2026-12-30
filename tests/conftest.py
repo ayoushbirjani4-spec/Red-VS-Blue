@@ -1,4 +1,5 @@
 import pytest
+import torch
 
 from src.config import load_config, resolve
 from src.data.pipeline import build, load
@@ -29,5 +30,6 @@ def data(cfg):
 @pytest.fixture(scope="session")
 def b1(cfg, data):
     """A trained baseline. Tests must not change it; take a deepcopy first."""
+    torch.manual_seed(0)  # before creating the model, because this sets its starting weights
     model, _ = train_detector(DetectorCNN(), data["train"], data["val"], cfg["train"], seed=0)
     return model
