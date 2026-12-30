@@ -160,6 +160,32 @@ confidence intervals. See [Limitations](#limitations).
 The run was interrupted by out-of-memory errors and one segmentation fault, then resumed from saved
 results and rounds. The segmentation fault's cause is unknown. It didn't happen again after a restart.
 
+## Lower-learning-rate follow-up
+
+The lower retraining learning rate was chosen on seed 0, where the fixed success check improved PGD
+probe detection while keeping median FPR within the allowed margin. It was then checked on seeds 3-7
+before one final evaluation on a fresh, unused-flow set. The final evaluation used the same attack
+budgets and counts as the existing benchmark: 400 flows for FGSM, PGD and AdvGAN, 24 for Boundary,
+150 for C&W, and held-out probes where rows existed.
+
+The fresh set was made from CIC-IDS2017 rows not used in train, validation, test, old benchmark or
+holdout, with duplicate rows removed. It comes from the same CIC-IDS2017 captures as the existing
+data, not a new capture or data source. No unused botnet flows remained after exclusions and
+deduplication, so the botnet held-out-family check could not add any fresh rows.
+
+Fresh-set median and seed range are shown below for the choices fixed before evaluation:
+
+| Variant | Clean F1 median (range) | FPR median (range) | PGD median (range) | Repaired worst case median (range) |
+|---|---|---|---|---|
+| `b2` | 97.60% (92.41-99.29%) | 4.47% (1.10-13.98%) | 98.50% (95.00-99.25%) | 98.50% (95.00-99.25%) |
+| `0.0005` self-play | 98.18% (97.05-99.16%) | 2.00% (0.67-2.94%) | 62.75% (5.50-72.00%) | 62.75% (5.50-72.00%) |
+| `0.00025` self-play | 98.82% (97.82-99.01%) | 2.14% (1.23-3.10%) | 71.25% (70.75-79.25%) | 71.25% (70.50-79.25%) |
+
+- **B2 still wins on fresh flows.** Its median PGD and repaired worst-case detection were 98.50%;
+  both self-play variants were below 72% on those measures. B2's median clean F1 was 97.60%,
+  compared with 98.18% at 0.0005 and 98.82% at 0.00025, but B2's much stronger attack detection
+  remained decisive.
+
 ## Choices that affect the results
 
 Some of these differ from the original design, mostly because following it exactly would have made
